@@ -11,6 +11,7 @@ export function Onboarding({ onComplete }: Props) {
   const quickItems = CATALOG.filter(c => QUICK_START_IDS.includes(c.id))
   const [selected, setSelected] = useState<Set<string>>(new Set(QUICK_START_IDS))
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const toggle = (id: string) => {
     setSelected(prev => {
@@ -22,13 +23,23 @@ export function Onboarding({ onComplete }: Props) {
   }
 
   const handleStock = async () => {
+    console.log('[FridgeTrack] Stock button clicked, selected:', selected.size)
     if (loading || selected.size === 0) return
+    setError(null)
     setLoading(true)
     try {
       const items = CATALOG.filter(c => selected.has(c.id))
-      await onComplete(items)
-    } catch (e) {
-      console.error('Onboarding error:', e)
+      console.log('[FridgeTrack] Calling onComplete with', items.length, 'items')
+      const result = onComplete(items)
+      console.log('[FridgeTrack] onComplete returned:', typeof result, result)
+      if (result && typeof (result as any).then === 'function') {
+        await result
+      }
+      console.log('[FridgeTrack] onComplete finished successfully')
+    } catch (e: any) {
+      const msg = e?.message || e?.code || String(e)
+      console.error('[FridgeTrack] Onboarding error:', msg, e)
+      setError(msg)
       setLoading(false)
     }
   }
@@ -84,11 +95,16 @@ export function Onboarding({ onComplete }: Props) {
           })}
         </div>
 
+        {error && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-2xl text-red-600 text-sm font-medium">
+            {error}
+          </div>
+        )}
+
         <motion.button
           whileHover={loading ? {} : { scale: 1.01, y: -1 }}
           whileTap={loading ? {} : { scale: 0.98 }}
           onClick={handleStock}
-          disabled={loading || selected.size === 0}
           className={`w-full bg-gradient-to-r from-[#6dd5b0] to-[#5bc4a0] text-white font-bold text-lg py-4 rounded-2xl shadow-lg shadow-[#6dd5b0]/30 transition-all ${
             loading ? 'opacity-70' : 'hover:shadow-xl'
           } ${selected.size === 0 ? 'opacity-40' : ''}`}

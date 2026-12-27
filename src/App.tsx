@@ -8,7 +8,7 @@ import {
   useExpiryCheck,
   useLowStockCheck,
 } from './hooks'
-import { signOut } from './firebase'
+import { signOut, addFridgeItem } from './firebase'
 import { LoginScreen } from './components/LoginScreen'
 import { Onboarding } from './components/Onboarding'
 import { Layout } from './components/Layout'
@@ -36,13 +36,13 @@ export default function App() {
   }
 
   return (
-    <AuthContext value={{ user: authState.user, loading: false }}>
-      <AuthenticatedApp userName={authState.user.displayName ?? undefined} />
-    </AuthContext>
+    <AuthContext.Provider value={{ user: authState.user, loading: false }}>
+      <AuthenticatedApp userId={authState.user.uid} userName={authState.user.displayName ?? undefined} />
+    </AuthContext.Provider>
   )
 }
 
-function AuthenticatedApp({ userName }: { userName?: string }) {
+function AuthenticatedApp({ userId, userName }: { userId: string; userName?: string }) {
   const [tab, setTab] = useState<Tab>('fridge')
   const [onboarded, setOnboarded] = useState(() => {
     return localStorage.getItem('fridgetrack_onboarded') === 'true'
@@ -78,21 +78,32 @@ function AuthenticatedApp({ userName }: { userName?: string }) {
     }
   }, [lowStockItems.map(i => i.id).join(',')])
 
-  const handleOnboardingComplete = useCallback(async (selectedItems: CatalogItem[]) => {
+  const handleOnboardingComplete = async (selectedItems: CatalogItem[]) => {
+    console.log('[FridgeTrack] handleOnboardingComplete called, userId:', userId, 'items:', selectedItems.length)
     const today = new Date().toISOString().split('T')[0]
     const weekLater = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
 
-    await Promise.all(selectedItems.map(item =>
-      fridge.addItem(item, {
-        count: item.measureType === 'count' ? 6 : undefined,
-        percentage: item.measureType === 'volume' ? 100 : undefined,
+    for (const item of selectedItems) {
+      console.log('[FridgeTrack] Adding item:', item.name)
+      await addFridgeItem({
+        catalogId: item.id,
+        name: item.name,
+        emoji: item.emoji,
+        category: item.category,
+        zone: item.defaultZone,
+        measureType: item.measureType,
+        ...(item.measureType === 'count' ? { count: 6 } : { percentage: 100 }),
+        unit: item.defaultUnit,
         purchaseDate: today,
         expiryDate: weekLater,
+        userId: userId,
+        createdAt: Date.now(),
       })
-    ))
+    }
+    console.log('[FridgeTrack] All items added, setting onboarded flag')
     localStorage.setItem('fridgetrack_onboarded', 'true')
     setOnboarded(true)
-  }, [fridge.addItem])
+  }
 
   const handleCheckoutItem = useCallback((item: ShoppingItem) => {
     setCheckoutItem(item)
