@@ -65,7 +65,7 @@ export function Onboarding({ onComplete }: Props) {
                 whileTap={{ scale: 0.88 }}
                 onClick={() => toggle(item.id)}
                 disabled={loading}
-                className={`flex flex-col items-center gap-1 p-3 rounded-2xl transition-all duration-200 ${
+                className={`flex flex-col items-center gap-1 p-3 rounded-2xl transition-[background-color,box-shadow,ring-color] duration-200 ${
                   isSelected
                     ? 'bg-[#34a97e] text-white shadow-lg shadow-[#34a97e]/25 ring-2 ring-[#6dd5b0]/50'
                     : 'bg-white/80 text-gray-600 shadow-sm hover:shadow-lg hover:bg-white'

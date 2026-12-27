@@ -10,11 +10,13 @@ export const DEMO_MODE = !hasFirebaseConfig
 // ---- Firebase (when configured) ----
 let auth: any = null
 let db: any = null
+let firebaseReady: Promise<void> | null = null
 
 if (hasFirebaseConfig) {
-  import('firebase/app').then(async ({ initializeApp }) => {
+  firebaseReady = (async () => {
+    const { initializeApp } = await import('firebase/app')
     const fbAuth = await import('firebase/auth')
-    const fbStore = await import('firebase/firestore')
+    const { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } = await import('firebase/firestore')
 
     const app = initializeApp({
       apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -25,9 +27,18 @@ if (hasFirebaseConfig) {
       appId: import.meta.env.VITE_FIREBASE_APP_ID,
     })
     auth = fbAuth.getAuth(app)
-    db = fbStore.getFirestore(app)
-    fbStore.enableIndexedDbPersistence(db).catch(() => {})
-  })
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+      })
+    } catch {
+      db = getFirestore(app)
+    }
+  })()
+}
+
+async function waitForFirebase() {
+  if (firebaseReady) await firebaseReady
 }
 
 // ---- Local storage helpers (demo mode) ----
@@ -84,14 +95,18 @@ function localDelete<T extends { id?: string }>(key: string, id: string) {
 
 export function signInWithGoogle() {
   if (DEMO_MODE) return Promise.resolve()
-  return import('firebase/auth').then(({ GoogleAuthProvider, signInWithPopup }) =>
-    signInWithPopup(auth, new GoogleAuthProvider())
+  return waitForFirebase().then(() =>
+    import('firebase/auth').then(({ GoogleAuthProvider, signInWithPopup }) =>
+      signInWithPopup(auth, new GoogleAuthProvider())
+    )
   )
 }
 
 export function signOut() {
   if (DEMO_MODE) return Promise.resolve()
-  return import('firebase/auth').then(({ signOut: s }) => s(auth))
+  return waitForFirebase().then(() =>
+    import('firebase/auth').then(({ signOut: s }) => s(auth))
+  )
 }
 
 export function onAuth(cb: (user: any) => void): Unsub {
@@ -99,45 +114,44 @@ export function onAuth(cb: (user: any) => void): Unsub {
     cb({ uid: 'demo', displayName: 'Demo User' })
     return () => {}
   }
-  const check = () => {
-    if (auth) {
-      import('firebase/auth').then(({ onAuthStateChanged }) => {
-        onAuthStateChanged(auth, cb)
-      })
-    } else {
-      setTimeout(check, 100)
-    }
-  }
-  check()
+  waitForFirebase().then(() => {
+    import('firebase/auth').then(({ onAuthStateChanged }) => {
+      onAuthStateChanged(auth, cb)
+    })
+  })
   return () => {}
 }
 
 // Fridge items
 export function subscribeFridgeItems(userId: string, cb: (items: FridgeItem[]) => void): Unsub {
   if (DEMO_MODE) return localSubscribe('ft_fridge', cb)
-  const fbStore = import('firebase/firestore')
   let unsub: Unsub = () => {}
-  fbStore.then(({ collection, query, where, orderBy, onSnapshot }) => {
-    const q = query(collection(db, 'fridgeItems'), where('userId', '==', userId), orderBy('createdAt', 'desc'))
-    unsub = onSnapshot(q, snap => cb(snap.docs.map((d: any) => ({ id: d.id, ...d.data() }))))
+  waitForFirebase().then(() => {
+    import('firebase/firestore').then(({ collection, query, where, orderBy, onSnapshot }) => {
+      const q = query(collection(db, 'fridgeItems'), where('userId', '==', userId), orderBy('createdAt', 'desc'))
+      unsub = onSnapshot(q, snap => cb(snap.docs.map((d: any) => ({ id: d.id, ...d.data() }))))
+    })
   })
   return () => unsub()
 }
 
 export async function addFridgeItem(item: Omit<FridgeItem, 'id'>) {
   if (DEMO_MODE) return localAdd('ft_fridge', { ...item, createdAt: Date.now() })
+  await waitForFirebase()
   const { collection, addDoc } = await import('firebase/firestore')
   return addDoc(collection(db, 'fridgeItems'), { ...item, createdAt: Date.now() })
 }
 
 export async function updateFridgeItem(id: string, data: Partial<FridgeItem>) {
   if (DEMO_MODE) return localUpdate('ft_fridge', id, data)
+  await waitForFirebase()
   const { doc, updateDoc } = await import('firebase/firestore')
   return updateDoc(doc(db, 'fridgeItems', id), data)
 }
 
 export async function deleteFridgeItem(id: string) {
   if (DEMO_MODE) return localDelete('ft_fridge', id)
+  await waitForFirebase()
   const { doc, deleteDoc } = await import('firebase/firestore')
   return deleteDoc(doc(db, 'fridgeItems', id))
 }
@@ -146,27 +160,32 @@ export async function deleteFridgeItem(id: string) {
 export function subscribeShoppingItems(userId: string, cb: (items: ShoppingItem[]) => void): Unsub {
   if (DEMO_MODE) return localSubscribe('ft_shopping', cb)
   let unsub: Unsub = () => {}
-  import('firebase/firestore').then(({ collection, query, where, orderBy, onSnapshot }) => {
-    const q = query(collection(db, 'shoppingItems'), where('userId', '==', userId), orderBy('createdAt', 'desc'))
-    unsub = onSnapshot(q, snap => cb(snap.docs.map((d: any) => ({ id: d.id, ...d.data() }))))
+  waitForFirebase().then(() => {
+    import('firebase/firestore').then(({ collection, query, where, orderBy, onSnapshot }) => {
+      const q = query(collection(db, 'shoppingItems'), where('userId', '==', userId), orderBy('createdAt', 'desc'))
+      unsub = onSnapshot(q, snap => cb(snap.docs.map((d: any) => ({ id: d.id, ...d.data() }))))
+    })
   })
   return () => unsub()
 }
 
 export async function addShoppingItem(item: Omit<ShoppingItem, 'id'>) {
   if (DEMO_MODE) return localAdd('ft_shopping', { ...item, createdAt: Date.now() })
+  await waitForFirebase()
   const { collection, addDoc } = await import('firebase/firestore')
   return addDoc(collection(db, 'shoppingItems'), { ...item, createdAt: Date.now() })
 }
 
 export async function updateShoppingItem(id: string, data: Partial<ShoppingItem>) {
   if (DEMO_MODE) return localUpdate('ft_shopping', id, data)
+  await waitForFirebase()
   const { doc, updateDoc } = await import('firebase/firestore')
   return updateDoc(doc(db, 'shoppingItems', id), data)
 }
 
 export async function deleteShoppingItem(id: string) {
   if (DEMO_MODE) return localDelete('ft_shopping', id)
+  await waitForFirebase()
   const { doc, deleteDoc } = await import('firebase/firestore')
   return deleteDoc(doc(db, 'shoppingItems', id))
 }
@@ -175,21 +194,25 @@ export async function deleteShoppingItem(id: string) {
 export function subscribeHistory(userId: string, cb: (items: HistoryItem[]) => void): Unsub {
   if (DEMO_MODE) return localSubscribe('ft_history', cb)
   let unsub: Unsub = () => {}
-  import('firebase/firestore').then(({ collection, query, where, orderBy, onSnapshot }) => {
-    const q = query(collection(db, 'historyItems'), where('userId', '==', userId), orderBy('removedAt', 'desc'))
-    unsub = onSnapshot(q, snap => cb(snap.docs.map((d: any) => ({ id: d.id, ...d.data() }))))
+  waitForFirebase().then(() => {
+    import('firebase/firestore').then(({ collection, query, where, orderBy, onSnapshot }) => {
+      const q = query(collection(db, 'historyItems'), where('userId', '==', userId), orderBy('removedAt', 'desc'))
+      unsub = onSnapshot(q, snap => cb(snap.docs.map((d: any) => ({ id: d.id, ...d.data() }))))
+    })
   })
   return () => unsub()
 }
 
 export async function addHistoryItem(item: Omit<HistoryItem, 'id'>) {
   if (DEMO_MODE) return localAdd('ft_history', { ...item, removedAt: Date.now() })
+  await waitForFirebase()
   const { collection, addDoc } = await import('firebase/firestore')
   return addDoc(collection(db, 'historyItems'), { ...item, removedAt: Date.now() })
 }
 
 export async function deleteHistoryItem(id: string) {
   if (DEMO_MODE) return localDelete('ft_history', id)
+  await waitForFirebase()
   const { doc, deleteDoc } = await import('firebase/firestore')
   return deleteDoc(doc(db, 'historyItems', id))
 }
