@@ -41,6 +41,11 @@ async function waitForFirebase() {
   if (firebaseReady) await firebaseReady
 }
 
+// Firestore rejects undefined values
+function stripUndefined(obj: Record<string, any>): Record<string, any> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined))
+}
+
 // ---- Local storage helpers (demo mode) ----
 function localGet<T>(key: string): T[] {
   try { return JSON.parse(localStorage.getItem(key) || '[]') }
@@ -139,7 +144,7 @@ export async function addFridgeItem(item: Omit<FridgeItem, 'id'>) {
   if (DEMO_MODE) return localAdd('ft_fridge', { ...item, createdAt: Date.now() })
   await waitForFirebase()
   const { collection, addDoc } = await import('firebase/firestore')
-  return addDoc(collection(db, 'fridgeItems'), { ...item, createdAt: Date.now() })
+  return addDoc(collection(db, 'fridgeItems'), stripUndefined({ ...item, createdAt: Date.now() }))
 }
 
 export async function updateFridgeItem(id: string, data: Partial<FridgeItem>) {
@@ -173,7 +178,7 @@ export async function addShoppingItem(item: Omit<ShoppingItem, 'id'>) {
   if (DEMO_MODE) return localAdd('ft_shopping', { ...item, createdAt: Date.now() })
   await waitForFirebase()
   const { collection, addDoc } = await import('firebase/firestore')
-  return addDoc(collection(db, 'shoppingItems'), { ...item, createdAt: Date.now() })
+  return addDoc(collection(db, 'shoppingItems'), stripUndefined({ ...item, createdAt: Date.now() }))
 }
 
 export async function updateShoppingItem(id: string, data: Partial<ShoppingItem>) {
@@ -207,7 +212,7 @@ export async function addHistoryItem(item: Omit<HistoryItem, 'id'>) {
   if (DEMO_MODE) return localAdd('ft_history', { ...item, removedAt: Date.now() })
   await waitForFirebase()
   const { collection, addDoc } = await import('firebase/firestore')
-  return addDoc(collection(db, 'historyItems'), { ...item, removedAt: Date.now() })
+  return addDoc(collection(db, 'historyItems'), stripUndefined({ ...item, removedAt: Date.now() }))
 }
 
 export async function deleteHistoryItem(id: string) {
