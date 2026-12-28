@@ -246,6 +246,7 @@ function ZoneSlot({
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ delay: i * 0.02, type: 'spring', stiffness: 400, damping: 20 }}
+            title={`${item.name} — ${item.measureType === 'count' ? `${item.count ?? 0} left` : `${item.percentage ?? 0}%`}`}
             className={`w-11 h-11 rounded-[14px] flex items-center justify-center text-[22px] relative
               shadow-[0_2px_8px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04)]
               transition-transform group-hover:scale-105
