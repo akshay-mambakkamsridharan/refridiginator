@@ -75,7 +75,7 @@ export function Onboarding({ onComplete }: Props) {
                 whileHover={{ scale: 1.08, y: -4, transition: { type: 'spring', stiffness: 400, damping: 15 } }}
                 whileTap={{ scale: 0.88 }}
                 onClick={() => toggle(item.id)}
-                title={item.name}
+                title={`${item.name} — ${item.measureType === 'count' ? '6 units' : '100%'}`}
                 disabled={loading}
                 className={`flex flex-col items-center gap-1 p-3 rounded-2xl transition-[background-color,box-shadow,ring-color] duration-200 ${
                   isSelected
