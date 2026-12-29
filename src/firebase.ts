@@ -16,7 +16,7 @@ if (hasFirebaseConfig) {
   firebaseReady = (async () => {
     const { initializeApp } = await import('firebase/app')
     const fbAuth = await import('firebase/auth')
-    const { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } = await import('firebase/firestore')
+    const { getFirestore } = await import('firebase/firestore')
 
     const app = initializeApp({
       apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -27,13 +27,7 @@ if (hasFirebaseConfig) {
       appId: import.meta.env.VITE_FIREBASE_APP_ID,
     })
     auth = fbAuth.getAuth(app)
-    try {
-      db = initializeFirestore(app, {
-        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-      })
-    } catch {
-      db = getFirestore(app)
-    }
+    db = getFirestore(app)
   })()
 }
 
